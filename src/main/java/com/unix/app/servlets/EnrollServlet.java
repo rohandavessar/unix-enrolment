@@ -14,49 +14,45 @@ public class EnrollServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws IOException {
 
         HttpSession session = req.getSession(false);
+
         if (session == null || session.getAttribute("username") == null) {
-            resp.sendRedirect("/login");
+            resp.sendRedirect("login");
             return;
         }
 
-        Integer semesterId = (Integer) session.getAttribute("semesterId");
         String semesterLabel = (String) session.getAttribute("semesterLabel");
-        if (semesterId == null) {
-            resp.sendRedirect("/semester");
-            return;
-        }
+        Integer semesterId = (Integer) session.getAttribute("semesterId");
+
         if (semesterLabel == null) semesterLabel = "Unknown Semester";
 
         CourseDao dao = new CourseDao();
         List<Course> courses = dao.getCoursesForSemester(semesterId);
 
-        resp.setContentType("text/html; charset=UTF-8");
+        resp.setContentType("text/html");
         PrintWriter out = resp.getWriter();
 
-        out.println("<html><body>");
+        out.println("<html><head><title>Course Enrolment</title></head><body>");
         out.println("<h1>Course Enrolment</h1>");
         out.println("<p><b>Semester:</b> " + semesterLabel + "</p>");
 
-        if (courses.isEmpty()) {
-            out.println("<p style='color:red;'>No course offerings found for this semester.</p>");
-            out.println("<a href='/semester'>Back</a>");
+        if (courses == null || courses.isEmpty()) {
+            out.println("<p style='color:red;'>No courses available for this semester.</p>");
+            out.println("<a href='semester'>Back</a>");
             out.println("</body></html>");
             return;
         }
 
-        out.println("<form method='post' action='/enroll'>");
+        out.println("<form method='post' action='enroll'>");
 
         for (Course c : courses) {
-            out.println("<label>");
-            out.println("<input type='checkbox' name='course' value='" + c.getCode() + "'/> ");
-            out.println(c.getCode() + " - " + c.getName());
-            out.println("</label><br/>");
+            out.println("<input type='checkbox' name='course' value='" + c.getCode() + "'/>");
+            out.println(c.getCode() + " - " + c.getName() + " (" + c.getType() + " credits)<br/>");
         }
 
         out.println("<br/><button type='submit'>Enrol</button>");
         out.println("</form>");
 
-        out.println("<br/><a href='/semester'>Back</a>");
+        out.println("<br/><a href='semester'>Back</a>");
         out.println("</body></html>");
     }
 
@@ -64,61 +60,64 @@ public class EnrollServlet extends HttpServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws IOException {
 
         HttpSession session = req.getSession(false);
+
         if (session == null || session.getAttribute("username") == null) {
-            resp.sendRedirect("/login");
+            resp.sendRedirect("login");
             return;
         }
 
         String username = (String) session.getAttribute("username");
-        Integer semesterId = (Integer) session.getAttribute("semesterId");
         String semesterLabel = (String) session.getAttribute("semesterLabel");
-        if (semesterLabel == null) semesterLabel = "Unknown Semester";
+        Integer semesterId = (Integer) session.getAttribute("semesterId");
 
         String[] selected = req.getParameterValues("course");
 
-        resp.setContentType("text/html; charset=UTF-8");
+        resp.setContentType("text/html");
         PrintWriter out = resp.getWriter();
 
-        out.println("<html><body>");
-        out.println("<h1>Enrolment Result</h1>");
+        out.println("<html><head><title>Enrolment Confirmation</title></head><body>");
+        out.println("<h1>Enrolment Confirmation</h1>");
         out.println("<p><b>Student:</b> " + username + "</p>");
         out.println("<p><b>Semester:</b> " + semesterLabel + "</p>");
 
         if (selected == null || selected.length == 0) {
             out.println("<p style='color:red;'>No courses selected.</p>");
-            out.println("<a href='/enroll'>Back</a>");
+            out.println("<a href='enroll'>Back</a>");
             out.println("</body></html>");
             return;
         }
 
         CourseDao dao = new CourseDao();
 
-        // Sprint 4 rule: max 40 credits
+        // Business Rule 1: Max 40 credits
         int totalCredits = dao.getTotalCredits(selected);
         if (totalCredits > 40) {
-            out.println("<p style='color:red;'>Error: Maximum 40 credits allowed per semester.</p>");
-            out.println("<a href='/enroll'>Back</a>");
+            out.println("<p style='color:red;'>Error: A student cannot enrol in more than 40 units per semester.</p>");
+            out.println("<a href='enroll'>Back</a>");
             out.println("</body></html>");
             return;
         }
 
-        out.println("<h3>Selected Courses</h3><ul>");
+        out.println("<p><b>Selected Courses:</b></p>");
+        out.println("<ul>");
 
-        for (String courseId : selected) {
+        for (String c : selected) {
 
-            // Sprint 4 rule: capacity
-            if (semesterId != null && !dao.hasCapacity(semesterId, courseId)) {
-                out.println("<li>" + courseId + " - <span style='color:red;'>FULL</span></li>");
+            // Business Rule 2: Capacity check
+            if (!dao.hasCapacity(semesterId, c)) {
+                out.println("<li>" + c + " - <span style='color:red;'>Error: course is already full</span></li>");
                 continue;
             }
 
-            // Sprint 4 placeholders (you can implement properly later)
-            out.println("<li>" + courseId +
-                    " - <span style='color:orange;'>Warning: assumed knowledge not verified</span></li>");
+            // Business Rule 3: prerequisite placeholder
+            out.println("<li>" + c + " - <span style='color:blue;'>Prerequisite check to be completed</span></li>");
+
+            // Business Rule 4: assumed knowledge warning placeholder
+            out.println("<li><span style='color:orange;'>Warning: assumed knowledge may not have been completed for " + c + "</span></li>");
         }
 
         out.println("</ul>");
-        out.println("<br/><a href='/semester'>Back to semester</a>");
+        out.println("<br/><a href='semester'>Back to semester</a>");
         out.println("</body></html>");
     }
 }

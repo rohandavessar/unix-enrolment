@@ -1,19 +1,14 @@
 package com.unix.app.dao;
 
+import com.unix.app.util.PasswordUtil;
+
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 
-import com.unix.app.util.PasswordUtil;
-
 public class StudentDao {
 
-    public boolean validateLogin(String stdNo, String password) {
-
-        if (stdNo == null || password == null) return false;
-
-        stdNo = stdNo.trim();
-        password = password.trim();
+    public boolean validateLogin(String stdNo, String passwordPlain) {
 
         String sql = "SELECT password FROM student WHERE stdNo = ?";
 
@@ -23,17 +18,12 @@ public class StudentDao {
             ps.setString(1, stdNo);
 
             try (ResultSet rs = ps.executeQuery()) {
-
                 if (!rs.next()) return false;
 
                 String storedHash = rs.getString("password");
-                String inputHash = PasswordUtil.hash(password);
+                String inputHash = PasswordUtil.sha256(passwordPlain);
 
-                // TEMP DEBUG (remove later)
-                System.out.println("[LOGIN-DEBUG] stored=" + storedHash);
-                System.out.println("[LOGIN-DEBUG] input =" + inputHash);
-
-                return storedHash != null && storedHash.equals(inputHash);
+                return inputHash.equalsIgnoreCase(storedHash);
             }
 
         } catch (Exception e) {
